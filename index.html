@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>信息管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#165DFF',
+            secondary: '#36CFC9',
+            accent: '#FF7D00',
+            neutral: '#6B7280',
+            light: '#F3F4F6',
+            dark: '#1F2937'
+          },
+          fontFamily: {
+            inter: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .scrollbar-hide {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .transition-custom {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .shadow-custom {
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      }
+      .drag-handle {
+        cursor: grab;
+      }
+      .drag-handle:active {
+        cursor: grabbing;
+      }
+    }
+  </style>
+</head>
+
+<body class="font-inter bg-gray-50 text-dark min-h-screen flex flex-col">
+  <!-- 登录/注册界面 -->
+  <div id="auth-view" class="flex-grow flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-lg p-6">
+      <h2 class="text-2xl font-bold mb-6 text-center">信息管理系统</h2>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1">邮箱</label>
+        <input id="email" type="email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary">
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+        <input id="password" type="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary">
+      </div>
+      
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 mb-1">姓名</label>
+        <input id="username" type="text" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary">
+      </div>
+      
+      <div class="flex space-x-2">
+        <button id="login-btn" class="flex-1 bg-primary hover:bg-primary/90 text-white py-2 rounded-lg transition-custom">登录</button>
+        <button id="register-btn" class="flex-1 bg-secondary hover:bg-secondary/90 text-white py-2 rounded-lg transition-custom">注册</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主应用界面 -->
+  <div id="app-view" class="hidden flex flex-col min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-sm sticky top-0 z-50 transition-all duration-300" id="navbar">
+      <div class="container mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center space-x-2">
+          <i class="fa fa-database text-primary text-2xl"></i>
+          <h1 class="text-xl font-bold text-dark" id="system-title">信息管理系统</h1>
+        </div>
+        
+        <div class="flex items-center space-x-3 w-full md:w-auto">
+          <!-- 搜索框 -->
+          <div class="relative flex-1 md:flex-initial">
+            <input 
+              type="text" 
+              id="search" 
+              placeholder="搜索..." 
+              class="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom"
+            >
+            <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral"></i>
+          </div>
+          
+          <!-- 操作按钮 -->
+          <div class="flex items-center space-x-2">
+            <span id="user-name" class="text-sm"></span>
+            <button id="settings-btn" class="bg-neutral hover:bg-neutral/80 text-white px-3 py-2 rounded-lg transition-custom flex items-center text-sm">
+              <i class="fa fa-cog mr-1"></i>
+              <span>设置</span>
+            </button>
+            <button id="export-data" class="bg-primary hover:bg-primary/90 text-white px-3 py-2 rounded-lg transition-custom flex items-center text-sm">
+              <i class="fa fa-download mr-1"></i>
+              <span>导出</span>
+            </button>
+            <button id="logout-btn" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg transition-custom flex items-center text-sm">
+              <i class="fa fa-sign-out mr-1"></i>
+              <span>退出</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-grow container mx-auto px-4 py-6">
+      <!-- 统计卡片区域（动态生成） -->
+      <section id="stats-container" class="mb-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- JS动态生成 -->
+      </section>
+      
+      <!-- 图表区域（动态生成） -->
+      <section id="charts-container" class="mb-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- JS动态生成 -->
+      </section>
+      
+      <!-- 操作按钮区 -->
+      <section class="mb-4 flex flex-wrap justify-between items-center gap-3">
+        <h2 class="text-lg font-bold">数据表格</h2>
+        <div class="flex space-x-2">
+          <button id="add-item" class="bg-primary hover:bg-primary/90 text-white px-3 py-2 rounded-lg transition-custom flex items-center text-sm">
+            <i class="fa fa-plus mr-1"></i>
+            <span>添加数据</span>
+          </button>
+          <button id="delete-selected" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg transition-custom flex items-center text-sm">
+            <i class="fa fa-trash mr-1"></i>
+            <span>删除所选</span>
+          </button>
+        </div>
+      </section>
+      
+      <!-- 表格区域 -->
+      <section class="bg-white rounded-xl shadow-custom overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50 sticky top-0 z-10">
+              <tr id="table-header">
+                <!-- JS动态生成 -->
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200" id="data-table-body">
+              <tr class="text-center text-neutral">
+                <td colspan="2" class="px-4 py-6">暂无数据，请点击"添加数据"按钮添加</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- 添加/编辑数据模态框 -->
+    <div id="data-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+      <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="p-6 border-b">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xl font-bold" id="modal-title">添加数据</h3>
+            <button id="close-modal" class="text-neutral hover:text-dark transition-custom">
+              <i class="fa fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+        
+        <form id="data-form" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div id="form-fields-container" class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 动态生成 -->
+          </div>
+        </form>
+        
+        <div class="p-6 border-t flex justify-end space-x-3">
+          <button id="cancel-form" class="px-4 py-2 border border-gray-300 rounded-lg text-neutral hover:bg-gray-50 transition-custom">取消</button>
+          <button type="submit" form="data-form" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置模态框 -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+      <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="p-6 border-b">
+          <div class="flex justify-between items-center">
+            <h3 class="text-xl font-bold">系统设置</h3>
+            <button id="close-settings-modal" class="text-neutral hover:text-dark transition-custom">
+              <i class="fa fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+        
+        <form id="settings-form" class="p-6">
+          <!-- 系统标题设置 -->
+          <div class="form-group mb-6">
+            <label for="system-title-input" class="block text-sm font-medium text-neutral mb-1">系统标题</label>
+            <input type="text" id="system-title-input" name="systemTitle" 
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom">
+          </div>
+          
+          <!-- 字段设置 -->
+          <div class="form-group mb-6">
+            <div class="flex justify-between items-center mb-2">
+              <label class="block text-sm font-medium text-neutral">表格字段（拖拽调整顺序）</label>
+              <button type="button" id="add-custom-field" class="text-xs bg-primary text-white px-2 py-1 rounded">添加字段</button>
+            </div>
+            <div id="fields-list" class="space-y-2 max-h-60 overflow-y-auto p-2 border border-gray-200 rounded-lg">
+              <!-- JS动态生成 -->
+            </div>
+          </div>
+          
+          <!-- 统计卡片设置 -->
+          <div class="form-group mb-6">
+            <label class="block text-sm font-medium text-neutral mb-2">统计卡片</label>
+            <div id="stats-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <!-- JS动态生成 -->
+            </div>
+          </div>
+          
+          <!-- 图表设置 -->
+          <div class="form-group mb-6">
+            <label class="block text-sm font-medium text-neutral mb-2">图表</label>
+            <div id="charts-list" class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <!-- JS动态生成 -->
+            </div>
+          </div>
+          
+          <!-- 恢复默认设置 -->
+          <div class="form-group">
+            <button type="button" id="reset-settings" class="text-red-500 hover:text-red-600 text-sm">
+              <i class="fa fa-refresh mr-1"></i> 恢复默认设置
+            </button>
+          </div>
+        </form>
+        
+        <div class="p-6 border-t flex justify-end space-x-3">
+          <button id="cancel-settings" class="px-4 py-2 border border-gray-300 rounded-lg text-neutral hover:bg-gray-50 transition-custom">取消</button>
+          <button type="submit" form="settings-form" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom">保存设置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通知提示框 -->
+    <div id="notification" class="fixed bottom-4 right-4 bg-white rounded-lg shadow-lg p-4 transform translate-y-20 opacity-0 transition-all duration-300 z-50 max-w-md">
+      <div class="flex items-center">
+        <div id="notification-icon" class="mr-3 text-green-500">
+          <i class="fa fa-check-circle text-xl"></i>
+        </div>
+        <div>
+          <h4 id="notification-title" class="font-medium">操作成功</h4>
+          <p id="notification-message" class="text-sm text-neutral mt-1">您的操作已成功完成。</p>
+        </div>
+        <button id="close-notification" class="ml-auto text-neutral hover:text-dark">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="bg-white border-t mt-6 py-4">
+      <div class="container mx-auto px-4 text-center text-neutral text-sm">
+        <p>© 2025 信息管理系统 - 版权所有</p>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // 初始化 Supabase
+    const supabaseUrl = 'http://127.0.0.1:8848/%E9%80%9A%E7%94%A8%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F.html/index.html'
+    const supabaseKey = 'anon'
+    const supabase = supabase.createClient(supabaseUrl, supabaseKey)
+
+    // 全局数据
+    let currentUser = null
+    let dataItems = []  // 存储当前用户的数据
+    let config = {}     // 存储当前用户的配置
+    let charts = {}     // 存储图表实例
+    let currentEditingIndex = -1  // 当前编辑的数据索引
+
+    // DOM元素
+    const authView = document.getElementById('auth-view')
+    const appView = document.getElementById('app-view')
+    const userNameSpan = document.getElementById('user-name')
+    const systemTitleEl = document.getElementById('system-title')
+    const dataTableBody = document.getElementById('data-table-body')
+    const tableHeader = document.getElementById('table-header')
+    const dataModal = document.getElementById('data-modal')
+    const modalTitle = document.getElementById('modal-title')
+    const formFieldsContainer = document.getElementById('form-fields-container')
+    const notification = document.getElementById('notification')
+
+    // 默认配置
+    const defaultConfig = {
+      systemTitle: "信息管理系统",
+      fields: [
+        { key: "id", label: "编号", visible: true, type: "text", required: true },
+        { key: "name", label: "姓名", visible: true, type: "text", required: true },
+        { key: "gender", label: "性别", visible: true, type: "select", options: ["男", "女"], required: false },
+        { key: "age", label: "年龄", visible: true, type: "number", required: false },
+        { key: "department", label: "部门", visible: true, type: "text", required: false },
+        { key: "position", label: "职位", visible: true, type: "text", required: false },
+        { key: "phone", label: "电话", visible: true, type: "text", required: false },
+        { key: "email", label: "邮箱", visible: true, type: "text", required: false },
+        { key: "joinDate", label: "入职日期", visible: true, type: "date", required: false }
+      ],
+      stats: [
+        { id: "total", label: "总人数", visible: true },
+        { id: "male", label: "男生比例", visible: true },
+        { id: "female", label: "女生比例", visible: true },
+        { id: "avgAge", label: "平均年龄", visible: true },
+        { id: "deptCount", label: "部门数量", visible: true }
+      ],
+      charts: [
+        { id: "gender", label: "性别分布", visible: true },
+        { id: "department", label: "部门分布", visible: true }
+      ]
+    };
+
+    // 监听登录状态
+    supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session) {
+        currentUser = session.user
+        await loadUserData()      // 加载用户信息和数据
+        await loadUserConfig()    // 加载用户配置
+        authView.classList.add('hidden')
+        appView.classList.remove('hidden')
+        renderTable()
+        renderStatistics()
+        renderCharts()
+        setupEventListeners()
+      } else {
+        currentUser = null
+        authView.classList.remove('hidden')
+        appView.classList.add('hidden')
+      }
+    })
+
+    // 登录
+    document.getElementById('login-btn').addEventListener('click', async () => {
+      const email = document.getElementById('email').value
+      const password = document.getElementById('password').value
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) showNotification('登录失败', error.message, 'error')
+    })
+
+    // 注册
+    document.getElementById('register-btn').addEventListener('click', async () => {
+      const email = document.getElementById('email').value
+      const password = document.getElementById('password').value
+      const name = document.getElementById('username').value
+      
+      const { data, error } = await supabase.auth.signUp({ email, password })
+      
+      if (error) {
+        showNotification('注册失败', error.message, 'error')
+        return
+      }
+      
+      // 保存用户姓名到 profiles 表
+      if (data.user) {
+        await supabase.from('profiles').insert([
+          { user_id: data.user.id, name: name }
+        ])
+        // 初始化用户配置
+        await supabase.from('configs').insert([
+          { user_id: data.user.id, config: defaultConfig }
+        ])
+        showNotification('注册成功', '请查收邮件确认后登录', 'success')
+      }
+    })
+
+    // 退出
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await supabase.auth.signOut()
+    })
+
+    // 加载用户数据（姓名 + 信息项）
+    async function loadUserData() {
+      // 获取用户姓名
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('name')
+        .eq('user_id', currentUser.id)
+        .single()
+      
+      if (profile) {
+        userNameSpan.textContent = profile.name
+      }
+      
+      // 获取用户的信息数据
+      const { data: items, error: itemsError } = await supabase
+        .from('info_items')
+        .select('*')
+        .order('created_at', { ascending: false })
+      
+      if (items) {
+        dataItems = items.map(item => item.data)
+      } else {
+        dataItems = []
+      }
+    }
+
+    // 加载用户配置
+    async function loadUserConfig() {
+      const { data, error } = await supabase
+        .from('configs')
+        .select('config')
+        .eq('user_id', currentUser.id)
+        .single()
+      
+      if (data && data.config) {
+        config = data.config
+      } else {
+        config = defaultConfig
+        await saveUserConfig()
+      }
+      
+      systemTitleEl.textContent = config.systemTitle
+    }
+
+    // 保存用户配置到 Supabase
+    async function saveUserConfig() {
+      const { error } = await supabase
+        .from('configs')
+        .upsert([
+          { user_id: currentUser.id, config: config }
+        ])
+      
+      if (error) {
+        showNotification('保存配置失败', error.message, 'error')
+      }
+    }
+
+    // 保存数据到 Supabase
+    async function saveDataItems() {
+      // 先删除用户的所有旧数据
+      await supabase
+        .from('info_items')
+        .delete()
+        .eq('user_id', currentUser.id)
+      
+      // 再插入新数据
+      if (dataItems.length > 0) {
+        const itemsToInsert = dataItems.map(item => ({
+          user_id: currentUser.id,
+          data: item
+        }))
+        
+        await supabase
+          .from('info_items')
+          .insert(itemsToInsert)
+      }
+    }
+
+    // 设置事件监听器
+    function setupEventListeners() {
+      // 添加数据按钮
+      document.getElementById('add-item').addEventListener('click', () => {
+        currentEditingIndex = -1
+        modalTitle.textContent = '添加数据'
+        renderFormFields()
+        openModal(dataModal)
+      });
+      
+      // 关闭模态框
+      document.getElementById('close-modal').addEventListener('click', () => closeModal(dataModal));
+      document.getElementById('cancel-form').addEventListener('click', () => closeModal(dataModal));
+      
+      // 关闭通知
+      document.getElementById('close-notification').addEventListener('click', hideNotification);
+      
+      // 提交数据表单
+      document.getElementById('data-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveDataItem();
+      });
+      
+      // 全选复选框
+      document.addEventListener('change', (e) => {
+        if (e.target && e.target.id === 'select-all') {
+          const checkboxes = document.querySelectorAll('.data-checkbox');
+          checkboxes.forEach(checkbox => {
+            checkbox.checked = e.target.checked;
+          });
+        }
+      });
+      
+      // 删除所选按钮
+      document.getElementById('delete-selected').addEventListener('click', async () => {
+        await deleteSelectedItems();
+      });
+      
+      // 导出数据按钮
+      document.getElementById('export-data').addEventListener('click', exportData);
+      
+      // 设置按钮
+      document.getElementById('settings-btn').addEventListener('click', () => {
+        renderSettingsPanel();
+        openModal(document.getElementById('settings-modal'));
+      });
+      
+      // 关闭设置模态框
+      document.getElementById('close-settings-modal').addEventListener('click', () => closeModal(document.getElementById('settings-modal')));
+      document.getElementById('cancel-settings').addEventListener('click', () => closeModal(document.getElementById('settings-modal')));
+      
+      // 提交设置表单
+      document.getElementById('settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveSettings();
+      });
+      
+      // 重置设置
+      document.getElementById('reset-settings').addEventListener('click', async () => {
+        if (confirm('确定要恢复默认设置吗？这将清除您所有的自定义配置！')) {
+          config = defaultConfig;
+          await saveUserConfig();
+          renderSettingsPanel();
+          applyConfig();
+        }
+      });
+      
+      // 添加自定义字段
+      document.getElementById('add-custom-field').addEventListener('click', addNewCustomField);
+      
+      // 搜索功能
+      document.getElementById('search').addEventListener('input', (e) => {
+        const keyword = e.target.value.trim().toLowerCase();
+        renderTable(keyword);
+      });
+      
+      // 导航栏滚动效果
+      window.addEventListener('scroll', () => {
+        const navbar = document.getElementById('navbar');
+        if (window.scrollY > 10) {
+          navbar.classList.add('shadow-md');
+          navbar.classList.remove('shadow-sm');
+        } else {
+          navbar.classList.remove('shadow-md');
+          navbar.classList.add('shadow-sm');
+        }
+      });
+    }
+
+    // 渲染表格
+    function renderTable(searchKeyword = '') {
+      // 获取可见字段
+      const visibleFields = config.fields.filter(field => field.visible);
+      
+      // 过滤数据
+      let filteredData = dataItems;
+      if (searchKeyword) {
+        filteredData = dataItems.filter(item => {
+          return Object.values(item).some(value => 
+            String(value).toLowerCase().includes(searchKeyword)
+          );
+        });
+      }
+      
+      // 更新表头
+      tableHeader.innerHTML = `
+        <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-neutral uppercase tracking-wider w-10">
+          <input type="checkbox" id="select-all" class="rounded text-primary focus:ring-primary">
+        </th>
+        <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-neutral uppercase tracking-wider">序号</th>
+      `;
+      
+      visibleFields.forEach(field => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.className = 'px-3 py-2 text-left text-xs font-medium text-neutral uppercase tracking-wider';
+        th.textContent = field.label;
+        tableHeader.appendChild(th);
+      });
+      
+      tableHeader.innerHTML += `
+        <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-neutral uppercase tracking-wider">操作</th>
+      `;
+      
+      // 更新表格内容
+      if (filteredData.length === 0) {
+        dataTableBody.innerHTML = `
+          <tr class="text-center text-neutral">
+            <td colspan="${visibleFields.length + 3}" class="px-4 py-6">暂无数据</td>
+          </tr>
+        `;
+        return;
+      }
+      
+      dataTableBody.innerHTML = '';
+      
+      filteredData.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50 transition-custom';
+        const originalIndex = dataItems.findIndex(i => JSON.stringify(i) === JSON.stringify(item));
+        
+        // 复选框
+        let td = document.createElement('td');
+        td.className = 'px-3 py-2 whitespace-nowrap';
+        td.innerHTML = `<input type="checkbox" class="data-checkbox rounded text-primary focus:ring-primary" data-index="${originalIndex}">`;
+        tr.appendChild(td);
+        
+        // 序号
+        td = document.createElement('td');
+        td.className = 'px-3 py-2 whitespace-nowrap';
+        td.textContent = index + 1;
+        tr.appendChild(td);
+        
+        // 字段内容
+        visibleFields.forEach(field => {
+          td = document.createElement('td');
+          td.className = 'px-3 py-2 whitespace-nowrap';
+          td.textContent = item[field.key] || '';
+          tr.appendChild(td);
+        });
+        
+        // 操作按钮
+        td = document.createElement('td');
+        td.className = 'px-3 py-2 whitespace-nowrap text-sm font-medium';
+        td.innerHTML = `
+          <button class="edit-btn text-primary hover:text-primary/80 mr-3 transition-custom" data-index="${originalIndex}">
+            <i class="fa fa-pencil"></i> 编辑
+          </button>
+          <button class="delete-btn text-red-500 hover:text-red-600 transition-custom" data-index="${originalIndex}">
+            <i class="fa fa-trash"></i> 删除
+          </button>
+        `;
+        tr.appendChild(td);
+        
+        dataTableBody.appendChild(tr);
+      });
+      
+      // 添加编辑和删除事件监听
+      document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const index = parseInt(btn.getAttribute('data-index'));
+          editDataItem(index);
+        });
+      });
+      
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const index = parseInt(btn.getAttribute('data-index'));
+          await deleteDataItem(index);
+        });
+      });
+    }
+
+    // 渲染表单字段
+    function renderFormFields() {
+      formFieldsContainer.innerHTML = '';
+      
+      config.fields.forEach(field => {
+        if (!field.visible) return;
+        
+        const fieldContainer = document.createElement('div');
+        fieldContainer.className = 'form-group';
+        
+        let fieldHtml = `
+          <label for="${field.key}" class="block text-sm font-medium text-neutral mb-1">${field.label} ${field.required ? '<span class="text-red-500">*</span>' : ''}</label>
+        `;
+        
+        const currentValue = currentEditingIndex !== -1 ? dataItems[currentEditingIndex][field.key] || '' : '';
+        
+        switch (field.type) {
+          case 'text':
+            fieldHtml += `
+              <input type="text" id="${field.key}" name="${field.key}" ${field.required ? 'required' : ''}
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom"
+                value="${currentValue}">
+            `;
+            break;
+          case 'number':
+            fieldHtml += `
+              <input type="number" id="${field.key}" name="${field.key}" ${field.required ? 'required' : ''}
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom"
+                value="${currentValue}">
+            `;
+            break;
+          case 'date':
+            fieldHtml += `
+              <input type="date" id="${field.key}" name="${field.key}" ${field.required ? 'required' : ''}
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom"
+                value="${currentValue}">
+            `;
+            break;
+          case 'select':
+            fieldHtml += `<select id="${field.key}" name="${field.key}" ${field.required ? 'required' : ''}
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition-custom">
+              <option value="">请选择</option>`;
+            
+            field.options.forEach(option => {
+              const selected = currentValue === option ? 'selected' : '';
+              fieldHtml += `<option value="${option}" ${selected}>${option}</option>`;
+            });
+            
+            fieldHtml += `</select>`;
+            break;
+        }
+        
+        fieldContainer.innerHTML = fieldHtml;
+        formFieldsContainer.appendChild(fieldContainer);
+      });
+    }
+
+    // 渲染统计卡片
+    function renderStatistics() {
+      const statsContainer = document.getElementById('stats-container');
+      statsContainer.innerHTML = '';
+      
+      const visibleStats = config.stats.filter(stat => stat.visible);
+      
+      if (visibleStats.length === 0) {
+        statsContainer.classList.add('hidden');
+        return;
+      }
+      
+      statsContainer.classList.remove('hidden');
+      
+      visibleStats.forEach(stat => {
+        const statCard = document.createElement('div');
+        statCard.className = 'bg-white rounded-xl shadow-custom p-4 border-l-4 transform hover:translate-y-[-5px] transition-custom';
+        
+        let iconClass = 'fa-bar-chart';
+        let borderColor = 'border-primary';
+        let bgColor = 'bg-primary/10';
+        let textColor = 'text-primary';
+        
+        switch (stat.id) {
+          case 'total':
+            iconClass = 'fa-users';
+            borderColor = 'border-primary';
+            bgColor = 'bg-primary/10';
+            textColor = 'text-primary';
+            break;
+          case 'male':
+            iconClass = 'fa-mars';
+            borderColor = 'border-blue-500';
+            bgColor = 'bg-blue-500/10';
+            textColor = 'text-blue-500';
+            break;
+          case 'female':
+            iconClass = 'fa-venus';
+            borderColor = 'border-pink-500';
+            bgColor = 'bg-pink-500/10';
+            textColor = 'text-pink-500';
+            break;
+          case 'avgAge':
+            iconClass = 'fa-calendar';
+            borderColor = 'border-green-500';
+            bgColor = 'bg-green-500/10';
+            textColor = 'text-green-500';
+            break;
+          case 'deptCount':
+            iconClass = 'fa-sitemap';
+            borderColor = 'border-purple-500';
+            bgColor = 'bg-purple-500/10';
+            textColor = 'text-purple-500';
+            break;
+        }
+        
+        statCard.classList.add(borderColor);
+        
+        let statValue = calculateStat(stat.id);
+        
+        statCard.innerHTML = `
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-neutral text-sm">${stat.label}</p>
+              <h3 class="text-xl font-bold mt-1" id="stat-${stat.id}">${statValue}</h3>
+            </div>
+            <div class="${bgColor} p-2 rounded-lg">
+              <i class="fa ${iconClass} ${textColor} text-lg"></i>
+            </div>
+          </div>
+        `;
+        
+        statsContainer.appendChild(statCard);
+      });
+    }
+
+    // 计算统计值
+    function calculateStat(statId) {
+      const total = dataItems.length;
+      
+      if (total === 0) return '0';
+      
+      switch (statId) {
+        case 'total':
+          return total;
+        case 'male':
+          const maleCount = dataItems.filter(item => item.gender === '男').length;
+          return `${Math.round((maleCount / total) * 100)}%`;
+        case 'female':
+          const femaleCount = dataItems.filter(item => item.gender === '女').length;
+          return `${Math.round((femaleCount / total) * 100)}%`;
+        case 'avgAge':
+          const validAges = dataItems.map(item => parseInt(item.age)).filter(age => !isNaN(age));
+          return validAges.length > 0 
+            ? (validAges.reduce((sum, age) => sum + age, 0) / validAges.length).toFixed(1) 
+            : '0';
+        case 'deptCount':
+          const departments = new Set(dataItems.map(item => item.department).filter(dept => dept));
+          return departments.size;
+        default:
+          return '0';
+      }
+    }
+
+    // 渲染图表
+    function renderCharts() {
+      const chartsContainer = document.getElementById('charts-container');
+      chartsContainer.innerHTML = '';
+      
+      const visibleCharts = config.charts.filter(chart => chart.visible);
+      
+      if (visibleCharts.length === 0) {
+        chartsContainer.classList.add('hidden');
+        return;
+      }
+      
+      chartsContainer.classList.remove('hidden');
+      
+      visibleCharts.forEach(chart => {
+        const chartCard = document.createElement('div');
+        chartCard.className = 'bg-white rounded-xl shadow-custom p-4';
+        
+        chartCard.innerHTML = `
+          <h3 class="text-base font-semibold mb-3">${chart.label}</h3>
+          <div class="h-48">
+            <canvas id="chart-${chart.id}"></canvas>
+          </div>
+        `;
+        
+        chartsContainer.appendChild(chartCard);
+        
+        // 创建图表
+        createChart(chart.id);
+      });
+    }
+
+    // 创建图表
+    function createChart(chartId) {
+      const ctx = document.getElementById(`chart-${chartId}`).getContext('2d');
+      
+      if (charts[chartId]) {
+        charts[chartId].destroy();
+      }
+      
+      switch (chartId) {
+        case 'gender':
+          const maleCount = dataItems.filter(item => item.gender === '男').length;
+          const femaleCount = dataItems.filter(item => item.gender === '女').length;
+          const unknownGenderCount = dataItems.length - maleCount - femaleCount;
+          
+          charts[chartId] = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+              labels: ['男生', '女生', '未填写'],
+              datasets: [{
+                data: [maleCount, femaleCount, unknownGenderCount],
+                backgroundColor: ['#165DFF', '#36CFC9', '#D1D5DB'],
+                borderWidth: 0
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { 
+                legend: { position: 'bottom', labels: { font: { size: 11 } } } 
+              },
+              cutout: '70%'
+            }
+          });
+          break;
+        case 'department':
+          const departmentData = {};
+          dataItems.forEach(item => {
+            if (item.department) {
+              departmentData[item.department] = (departmentData[item.department] || 0) + 1;
+            }
+          });
+          
+          const departments = Object.keys(departmentData);
+          const counts = departments.map(dept => departmentData[dept]);
+          
+          // 生成随机颜色
+          const colors = departments.map(() => 
+            `rgba(${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, 0.7)`
+          );
+          
+          charts[chartId] = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: departments,
+              datasets: [{
+                label: '人数',
+                data: counts,
+                backgroundColor: colors,
+                borderRadius: 3,
+                barPercentage: 0.6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { 
+                y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } },
+                x: { ticks: { font: { size: 11 } } }
+              }
+            }
+          });
+          break;
+      }
+    }
+
+    // 渲染设置面板
+    function renderSettingsPanel() {
+      document.getElementById('system-title-input').value = config.systemTitle;
+      
+      // 渲染字段列表
+      const fieldsList = document.getElementById('fields-list');
+      fieldsList.innerHTML = '';
+      
+      config.fields.forEach(field => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center p-2 bg-gray-50 rounded border border-gray-200 cursor-move';
+        item.setAttribute('data-key', field.key);
+        
+        let fieldTypeHtml = '<select class="field-type ml-2 mr-2 text-sm px-2 py-1 rounded border border-gray-300">';
+        const fieldTypes = ['text', 'number', 'date', 'select'];
+        fieldTypes.forEach(type => {
+          fieldTypeHtml += `<option value="${type}" ${field.type === type ? 'selected' : ''}>${type}</option>`;
+        });
+        fieldTypeHtml += '</select>';
+        
+        item.innerHTML = `
+          <i class="fa fa-bars drag-handle mr-2 text-neutral"></i>
+          <input type="checkbox" ${field.visible ? 'checked' : ''} 
+                 class="mr-2 field-visibility" data-key="${field.key}">
+          <input type="text" value="${field.label}" class="field-label flex-1 mr-2 px-2 py-1 rounded border border-gray-300 text-sm" data-key="${field.key}">
+          ${fieldTypeHtml}
+          <input type="checkbox" ${field.required ? 'checked' : ''} 
+                 class="field-required mr-2" data-key="${field.key}">
+          <label class="text-xs mr-2">必填</label>
+          <button class="text-neutral hover:text-red-500 delete-field" data-key="${field.key}">
+            <i class="fa fa-trash"></i>
+          </button>
+        `;
+        
+        fieldsList.appendChild(item);
+      });
+      
+      // 添加字段删除事件
+      document.querySelectorAll('.delete-field').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const key = e.target.closest('.delete-field').getAttribute('data-key');
+          config.fields = config.fields.filter(field => field.key !== key);
+          renderSettingsPanel();
+        });
+      });
+      
+      // 渲染统计项
+      const statsList = document.getElementById('stats-list');
+      statsList.innerHTML = '';
+      
+      config.stats.forEach(stat => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center p-2 bg-gray-50 rounded border border-gray-200';
+        item.innerHTML = `
+          <input type="checkbox" ${stat.visible ? 'checked' : ''} 
+                 class="mr-2 stat-visibility" data-id="${stat.id}">
+          <span>${stat.label}</span>
+        `;
+        statsList.appendChild(item);
+      });
+      
+      // 渲染图表项
+      const chartsList = document.getElementById('charts-list');
+      chartsList.innerHTML = '';
+      
+      config.charts.forEach(chart => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center p-2 bg-gray-50 rounded border border-gray-200';
+        item.innerHTML = `
+          <input type="checkbox" ${chart.visible ? 'checked' : ''} 
+                 class="mr-2 chart-visibility" data-id="${chart.id}">
+          <span>${chart.label}</span>
+        `;
+        chartsList.appendChild(item);
+      });
+      
+      // 实现字段拖拽排序
+      makeFieldsSortable();
+    }
+
+    // 添加新的自定义字段
+    function addNewCustomField() {
+      const newField = {
+        key: 'custom' + Date.now(),
+        label: '自定义字段',
+        visible: true,
+        type: 'text',
+        required: false
+      };
+      
+      config.fields.push(newField);
+      renderSettingsPanel();
+    }
+
+    // 实现字段拖拽排序
+    function makeFieldsSortable() {
+      const fieldsList = document.getElementById('fields-list');
+      let draggedItem = null;
+      
+      fieldsList.querySelectorAll('div').forEach(item => {
+        item.addEventListener('dragstart', (e) => {
+          draggedItem = item;
+          setTimeout(() => {
+            item.classList.add('opacity-50');
+          }, 0);
+        });
+        
+        item.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        
+        item.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          if (item !== draggedItem) {
+            const rect = item.getBoundingClientRect();
+            const dragRect = draggedItem.getBoundingClientRect();
+            const isBefore = (e.clientY - rect.top) < (rect.height / 2);
+            
+            if (isBefore) {
+              fieldsList.insertBefore(draggedItem, item);
+            } else {
+              fieldsList.insertBefore(draggedItem, item.nextSibling);
+            }
+          }
+        });
+        
+        item.addEventListener('dragend', () => {
+          item.classList.remove('opacity-50');
+          draggedItem = null;
+          
+          // 更新字段顺序
+          const newOrder = [];
+          fieldsList.querySelectorAll('div').forEach(item => {
+            const key = item.getAttribute('data-key');
+            const field = config.fields.find(f => f.key === key);
+            if (field) newOrder.push(field);
+          });
+          config.fields = newOrder;
+        });
+        
+        item.setAttribute('draggable', true);
+      });
+    }
+
+    // 保存设置
+    async function saveSettings() {
+      // 更新系统标题
+      config.systemTitle = document.getElementById('system-title-input').value;
+      
+      // 更新字段设置
+      document.querySelectorAll('.field-visibility').forEach(checkbox => {
+        const key = checkbox.getAttribute('data-key');
+        const field = config.fields.find(f => f.key === key);
+        if (field) field.visible = checkbox.checked;
+      });
+      
+      document.querySelectorAll('.field-label').forEach(input => {
+        const key = input.getAttribute('data-key');
+        const field = config.fields.find(f => f.key === key);
+        if (field) field.label = input.value;
+      });
+      
+      document.querySelectorAll('.field-type').forEach(select => {
+        const key = select.getAttribute('data-key');
+        const field = config.fields.find(f => f.key === key);
+        if (field) field.type = select.value;
+      });
+      
+      document.querySelectorAll('.field-required').forEach(checkbox => {
+        const key = checkbox.getAttribute('data-key');
+        const field = config.fields.find(f => f.key === key);
+        if (field) field.required = checkbox.checked;
+      });
+      
+      // 更新统计设置
+      document.querySelectorAll('.stat-visibility').forEach(checkbox => {
+        const id = checkbox.getAttribute('data-id');
+        const stat = config.stats.find(s => s.id === id);
+        if (stat) stat.visible = checkbox.checked;
+      });
+      
+      // 更新图表设置
+      document.querySelectorAll('.chart-visibility').forEach(checkbox => {
+        const id = checkbox.getAttribute('data-id');
+        const chart = config.charts.find(c => c.id === id);
+        if (chart) chart.visible = checkbox.checked;
+      });
+      
+      await saveUserConfig();
+      applyConfig();
+      closeModal(document.getElementById('settings-modal'));
+      showNotification('设置已保存', '您的设置已应用');
+    }
+
+    // 应用配置
+    function applyConfig() {
+      systemTitleEl.textContent = config.systemTitle;
+      renderTable();
+      renderStatistics();
+      renderCharts();
+    }
+
+    // 编辑数据项
+    function editDataItem(index) {
+      currentEditingIndex = index;
+      const item = dataItems[index];
+      
+      modalTitle.textContent = `编辑数据: ${item.name || item.id}`;
+      renderFormFields();
+      
+      openModal(dataModal);
+    }
+
+    // 保存数据项
+    async function saveDataItem() {
+      const formData = new FormData(document.getElementById('data-form'));
+      const itemData = {};
+      
+      formData.forEach((value, key) => {
+        itemData[key] = value;
+      });
+      
+      if (currentEditingIndex === -1) {
+        // 添加新数据
+        dataItems.push(itemData);
+        showNotification('添加成功', `数据已成功添加`);
+      } else {
+        // 更新现有数据
+        dataItems[currentEditingIndex] = itemData;
+        showNotification('更新成功', `数据已更新`);
+      }
+      
+      await saveDataItems();
+      renderTable();
+      renderStatistics();
+      renderCharts();
+      closeModal(dataModal);
+    }
+
+    // 删除数据项
+    async function deleteDataItem(index) {
+      const item = dataItems[index];
+      if (confirm(`确定要删除数据项 "${item.name || item.id}" 吗？`)) {
+        dataItems.splice(index, 1);
+        await saveDataItems();
+        renderTable();
+        renderStatistics();
+        renderCharts();
+        showNotification('删除成功', `数据项 "${item.name || item.id}" 已删除`);
+      }
+    }
+
+    // 删除所选数据项
+    async function deleteSelectedItems() {
+      const checkboxes = document.querySelectorAll('.data-checkbox:checked');
+      
+      if (checkboxes.length === 0) {
+        showNotification('删除失败', '请先选择要删除的数据项', 'warning');
+        return;
+      }
+      
+      if (confirm(`确定要删除选中的 ${checkboxes.length} 条数据吗？`)) {
+        const indicesToDelete = Array.from(checkboxes).map(checkbox => parseInt(checkbox.getAttribute('data-index'))).sort((a, b) => b - a);
+        
+        indicesToDelete.forEach(index => {
+          dataItems.splice(index, 1);
+        });
+        
+        await saveDataItems();
+        renderTable();
+        renderStatistics();
+        renderCharts();
+        showNotification('删除成功', `已删除 ${checkboxes.length} 条数据`);
+      }
+    }
+
+    // 导出数据
+    function exportData() {
+      if (dataItems.length === 0) {
+        showNotification('导出失败', '没有数据可导出', 'warning');
+        return;
+      }
+      
+      // 准备CSV内容
+      let csvContent = config.fields.filter(field => field.visible).map(field => field.label).join(',') + "\n";
+      
+      // 添加数据
+      dataItems.forEach(item => {
+        const rowData = config.fields.filter(field => field.visible).map(field => item[field.key] || '');
+        
+        csvContent += rowData.map(item => {
+          // 处理包含逗号或引号的数据
+          if (item.includes(',') || item.includes('"')) {
+            return `"${item.replace(/"/g, '""')}"`;
+          }
+          return item;
+        }).join(',') + "\n";
+      });
+      
+      // 创建下载链接
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `数据_${new Date().toLocaleDateString()}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      showNotification('导出成功', 'CSV文件已开始下载');
+    }
+
+    // 打开模态框
+    function openModal(modal) {
+      modal.classList.remove('hidden');
+      const modalContent = modal.querySelector('div');
+      modalContent.classList.add('scale-95');
+      setTimeout(() => {
+        modalContent.classList.remove('scale-95');
+        modalContent.classList.add('scale-100');
+      }, 10);
+    }
+    
+    // 关闭模态框
+    function closeModal(modal) {
+      const modalContent = modal.querySelector('div');
+      modalContent.classList.remove('scale-100');
+      modalContent.classList.add('scale-95');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+      }, 300);
+    }
+    
+    // 显示通知
+    function showNotification(title, message, type = 'success') {
+      document.getElementById('notification-title').textContent = title;
+      document.getElementById('notification-message').textContent = message;
+      
+      const iconElement = document.getElementById('notification-icon').querySelector('i');
+      if (type === 'success') {
+        iconElement.className = 'fa fa-check-circle text-xl text-green-500';
+      } else if (type === 'error') {
+        iconElement.className = 'fa fa-exclamation-circle text-xl text-red-500';
+      } else if (type === 'warning') {
+        iconElement.className = 'fa fa-exclamation-triangle text-xl text-yellow-500';
+      } else if (type === 'info') {
+        iconElement.className = 'fa fa-info-circle text-xl text-blue-500';
+      }
+      
+      notification.classList.remove('translate-y-20', 'opacity-0');
+      notification.classList.add('translate-y-0', 'opacity-100');
+      
+      // 3秒后自动隐藏
+      setTimeout(hideNotification, 3000);
+    }
+    
+    // 隐藏通知
+    function hideNotification() {
+      notification.classList.remove('translate-y-0', 'opacity-100');
+      notification.classList.add('translate-y-20', 'opacity-0');
+    }
+  </script>
+</body>
+</html>
